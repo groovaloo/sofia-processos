@@ -9,7 +9,7 @@ The goal is to treat Sofia the way a process-automation team treats its workflow
 1. **Current process**, documented from the code: scenarios, conditions, exceptions, error handling, gaps. → `docs/01-current-process.md`
 2. **BPMN model** of that process, ready for Camunda 8. → `bpmn/sofia-customer-message.bpmn`
 3. **API contract** (OpenAPI 3.1 webhook) for the hand-off to the CRM: drafted by a small model, reviewed by a large one. → `api/crm-handoff.openapi.yaml`, reviews in `api/REVIEW-*.md`
-4. **Run it on Camunda 8** locally. *(next)*
+4. **Run it on Camunda 8** locally: 8 scenarios pass on both diagrams: `docs/04-run-on-camunda.md`, `tools/run_scenarios.py`.
 5. **Change requests**, specified with business rules, acceptance criteria (Given/When/Then), edge cases and tasks: `docs/05-change-request-CR-001.md` (process change, to-be diagram `bpmn/sofia-customer-message-to-be.bpmn`) and `docs/05-change-request-CR-002.md` (API contract change).
 
 Every statement in step 1 points to the file where the behaviour lives, so it can be checked.
