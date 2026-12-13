@@ -1,0 +1,111 @@
+x-known-gaps:
+  - No timestamp or event id in the signed body, so a captured request could be replayed.
+  - `tipo` is a Portuguese label, not a stable code.
+  - 4xx errors are retried, although a second identical request will usually fail the same way.
+
+webhooks:
+  crmEvent:
+    post:
+      summary: Send event to workshop's CRM
+      description: |
+        Sofia sends a webhook to the configured CRM URL with event details.
+        The webhook includes a signature for validation.
+      operationId: sendCrmEvent
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - oficina
+                - tipo
+                - canal
+                - data
+                - nome
+                - telefone
+                - idioma
+                - assunto
+                - texto
+              properties:
+                oficina:
+                  type: string
+                  description: The workshop ID.
+                tipo:
+                  type: string
+                  description: The event type. Possible values include: "Pedido novo", "PEDIDO DE MARCAÇÃO: falta combinar o dia e a hora.", "RECLAMAÇÃO DE UM CLIENTE.", "O CLIENTE PEDE MARCAÇÃO OU CONTACTO."
+                canal:
+                  type: string
+                  enum: [Telegram, WhatsApp, Telefone]
+                  description: The communication channel used.
+                data:
+                  type: string
+                  format: date-time
+                  description: The date and time of the event in ISO 8601 format (UTC).
+                nome:
+                  type: string
+                  description: The name of the customer. May be empty.
+                telefone:
+                  type: string
+                  description: The customer's phone number. May be empty.
+                idioma:
+                  type: string
+                  enum: [pt, en]
+                  description: The language of the customer.
+                assunto:
+                  type: string
+                  description: The subject of the event. May be empty.
+                texto:
+                  type: string
+                  maxLength: 500
+                  description: Additional text related to the event. May be empty.
+              example:
+                oficina: "workshop-123"
+                tipo: "Pedido novo"
+                canal: "WhatsApp"
+                data: "2026-12-13T20:45:00+00:00"
+                nome: "John Doe"
+                telefone: "+351912345678"
+                idioma: "pt"
+                assunto: "Inquiry"
+                texto: "Looking for more information about the workshop."
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                    example: "Event successfully sent to CRM."
+        '400':
+          description: Bad request, retrying
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                    example: "Invalid data provided."
+        '500':
+          description: Internal server error, retrying
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                    example: "CRM service is currently unavailable."
+      security:
+        - signatureHeader: []
+  
+components:
+  securitySchemes:
+    signatureHeader:
+      type: http
+      scheme: "HMAC-SHA256"
+      description: "The X-Sofia-Assinatura header contains the HMAC-SHA256 signature of the request body."

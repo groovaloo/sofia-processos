@@ -1,0 +1,170 @@
+openapi: 3.1.0
+info:
+  title: Sofia CRM handoff webhook
+  version: 0.1.0
+  summary: Event that Sofia sends to a workshop's CRM endpoint.
+  description: |
+    Sofia is the caller. Each workshop configures its own URL (for example an n8n, Make or
+    Zapier endpoint, or the workshop's own program); that URL receives this event.
+
+    Sofia sends one `POST` per event with a JSON body, signed with the header
+    `X-Sofia-Assinatura`. Sofia only adds information to the CRM: it never reads or deletes
+    anything there.
+
+    Delivery: Sofia treats any 2xx response as success. On a network error, timeout or non-2xx
+    response it tries once more after 1 second, then gives up. The conversation with the
+    customer never waits for the CRM and is never stopped by a CRM failure.
+
+    This event is only sent for workshops on the premium tier that have a CRM webhook configured.
+x-known-gaps:
+  - No timestamp or event id is inside the signed body, so a captured request could be replayed.
+  - "`tipo` is a Portuguese label, not a stable code; receivers should not rely on its exact text."
+  - 4xx errors are retried once, although an identical second request will usually fail the same way.
+
+webhooks:
+  crmEvent:
+    post:
+      summary: Send a CRM event from Sofia
+      operationId: crmEvent
+      description: |
+        Sent by Sofia to the URL configured by the workshop, in two situations:
+
+        - a new request (the customer has finished registering): `tipo` is `"Pedido novo"`;
+        - during a conversation, when Sofia alerts the workshop owner: `tipo` is one of the
+          three alert labels listed in the `tipo` field description.
+
+        The `X-Sofia-Assinatura` header must be checked against the raw request body before
+        the body is used.
+      security:
+        - sofiaSignature: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CrmEvent'
+            example:
+              oficina: oficina-exemplo
+              tipo: Pedido novo
+              canal: WhatsApp
+              data: "2026-12-13T20:45:00+00:00"
+              nome: Cliente Exemplo
+              telefone: "+351 910 000 000"
+              idioma: pt
+              assunto: Revisão dos 20 000 km
+              texto: ""
+      responses:
+        "2XX":
+          description: |
+            Accepted. Sofia ignores the response body. Any 2xx status counts as success and
+            Sofia takes no further action.
+        "4XX":
+          description: |
+            Rejected, for example a wrong signature or an invalid body. Sofia does not read the
+            response body. It makes one more identical attempt after 1 second, then gives up and
+            writes a warning to its log without customer data. The customer conversation is not
+            affected.
+        "5XX":
+          description: |
+            Server error. A network error or timeout (Sofia's client timeout is 10 seconds) is
+            handled in the same way as a 4XX response: one more identical attempt after 1 second,
+            then Sofia gives up and logs a warning. The customer conversation is not affected.
+
+components:
+  securitySchemes:
+    sofiaSignature:
+      type: apiKey
+      in: header
+      name: X-Sofia-Assinatura
+      description: |
+        Not an API key in the usual sense: the header carries a signature, not a secret.
+
+        Value format: `sha256=` followed by the lowercase hexadecimal HMAC-SHA256 of the raw
+        request body bytes, using the workshop's shared secret (the CRM token configured for
+        the workshop). The receiver must compute the HMAC over the body exactly as received,
+        before any JSON parsing or re-serialisation.
+
+  schemas:
+    CrmEvent:
+      type: object
+      description: |
+        Data about one event. All nine fields are always sent. Some may be empty strings
+        (`""`), as noted per field; an empty string means "no value", not "field missing".
+      additionalProperties: false
+      required:
+        - oficina
+        - tipo
+        - canal
+        - data
+        - nome
+        - telefone
+        - idioma
+        - assunto
+        - texto
+      properties:
+        oficina:
+          type: string
+          description: Identifier of the workshop that sent the event. Never empty.
+          examples:
+            - oficina-exemplo
+        tipo:
+          type: string
+          description: |
+            Event type, as a Portuguese label. Values sent today:
+
+            - `Pedido novo`: the customer has finished registering a new request.
+            - `PEDIDO DE MARCAÇÃO: falta combinar o dia e a hora.`: the customer asks for an appointment; day and time still to agree.
+            - `RECLAMAÇÃO DE UM CLIENTE.`: the customer complaint.
+            - `O CLIENTE PEDE MARCAÇÃO OU CONTACTO.`: the customer asks for an appointment or to be contacted.
+
+            This is a label, not a stable code, and may change.
+          examples:
+            - Pedido novo
+        canal:
+          type: string
+          description: Channel the customer used.
+          enum:
+            - Telegram
+            - WhatsApp
+            - Telefone
+          examples:
+            - WhatsApp
+        data:
+          type: string
+          format: date-time
+          description: |
+            Moment of the event, ISO 8601 date-time in UTC, with an explicit offset
+            (`+00:00`, not `Z`) and no fractional seconds.
+          examples:
+            - "2026-12-13T20:45:00+00:00"
+        nome:
+          type: string
+          description: Customer name as given to Sofia. May be empty (`""`).
+          examples:
+            - Cliente Exemplo
+        telefone:
+          type: string
+          description: Customer phone number as given to Sofia. May be empty (`""`).
+          examples:
+            - "+351 910 000 000"
+        idioma:
+          type: string
+          description: Customer language.
+          enum:
+            - pt
+            - en
+          examples:
+            - pt
+        assunto:
+          type: string
+          description: Subject of the request as given by the customer. May be empty (`""`).
+          examples:
+            - Revisão dos 20 000 km
+        texto:
+          type: string
+          maxLength: 500
+          description: |
+            Text of the customer's message, cut to at most 500 characters. May be empty (`""`),
+            for example for `Pedido novo`.
+          examples:
+            - ""
