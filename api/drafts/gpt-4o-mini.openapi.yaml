@@ -65,7 +65,7 @@ webhooks:
                 canal: "WhatsApp"
                 data: "2026-12-13T20:45:00+00:00"
                 nome: "John Doe"
-                telefone: "+351912345678"
+                telefone: "+3519XXXXXXXX"  # masked by reviewer: the model wrote a plausible real number
                 idioma: "pt"
                 assunto: "Inquiry"
                 texto: "Looking for more information about the workshop."
