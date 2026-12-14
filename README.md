@@ -1,6 +1,6 @@
 # sofia-processos
 
-Systems-analysis exercise on a real automation: **Sofia**, the AI receptionist for car workshops
+Systems analysis of a real automation: **Sofia**, the AI receptionist for car workshops
 ([mecano-ia](https://github.com/groovaloo/mecano-ia)). Sofia talks to customers on Telegram, WhatsApp and the
 phone, uses an LLM, and hands requests to the workshop owner and to a CRM.
 
